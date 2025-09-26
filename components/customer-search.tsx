@@ -6,8 +6,9 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
-import { Search, User, Mail } from "lucide-react"
-import type { Customer } from "@/app/page"
+import { Search, User, Mail, Phone } from "lucide-react"
+import { createClient } from "@/lib/supabase/client"
+import type { Customer } from "@/lib/types/customer"
 
 interface CustomerSearchProps {
   onCustomerSelect: (customer: Customer) => void
@@ -16,32 +17,58 @@ interface CustomerSearchProps {
 export function CustomerSearch({ onCustomerSelect }: CustomerSearchProps) {
   const [searchTerm, setSearchTerm] = useState("")
   const [searchResults, setSearchResults] = useState<Customer[]>([])
-  const [allCustomers, setAllCustomers] = useState<Customer[]>([])
+  const [isLoading, setIsLoading] = useState(false)
+  const [hasSearched, setHasSearched] = useState(false)
 
   useEffect(() => {
-    // Load customers from localStorage
-    const customers = JSON.parse(localStorage.getItem("customers") || "[]")
-    setAllCustomers(customers)
-  }, [])
+    const searchCustomers = async () => {
+      if (searchTerm.trim() === "") {
+        setSearchResults([])
+        setHasSearched(false)
+        return
+      }
 
-  useEffect(() => {
-    if (searchTerm.trim() === "") {
-      setSearchResults([])
-      return
+      setIsLoading(true)
+      setHasSearched(true)
+
+      try {
+        const supabase = createClient()
+
+        // Search across multiple fields using ilike for case-insensitive search
+        const { data, error } = await supabase
+          .from("customers")
+          .select("*")
+          .or(
+            `customer_name.ilike.%${searchTerm}%,customer_number.ilike.%${searchTerm}%,product_purchased.ilike.%${searchTerm}%`,
+          )
+          .order("created_at", { ascending: false })
+
+        if (error) {
+          throw error
+        }
+
+        setSearchResults(data || [])
+      } catch (error) {
+        console.error("Error searching customers:", error)
+        setSearchResults([])
+      } finally {
+        setIsLoading(false)
+      }
     }
 
-    const filtered = allCustomers.filter(
-      (customer) =>
-        customer.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        customer.customerNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        customer.productPurchased.toLowerCase().includes(searchTerm.toLowerCase()),
-    )
-    setSearchResults(filtered)
-  }, [searchTerm, allCustomers])
+    // Debounce search to avoid too many database calls
+    const timeoutId = setTimeout(searchCustomers, 300)
+    return () => clearTimeout(timeoutId)
+  }, [searchTerm])
 
-  const formatDate = (dateString: string) => {
+  const formatDate = (dateString: string | null) => {
     if (!dateString) return "تاریخ نامشخص"
     return new Date(dateString).toLocaleDateString("fa-IR")
+  }
+
+  const formatBudget = (budget: number | null) => {
+    if (!budget) return null
+    return new Intl.NumberFormat("fa-IR").format(budget) + " تومان"
   }
 
   return (
@@ -72,7 +99,9 @@ export function CustomerSearch({ onCustomerSelect }: CustomerSearchProps) {
               </div>
             </div>
 
-            {searchTerm && (
+            {isLoading && <div className="text-sm text-muted-foreground text-center">در حال جستجو...</div>}
+
+            {hasSearched && !isLoading && searchTerm && (
               <div className="text-sm text-muted-foreground text-center">
                 {searchResults.length} نتیجه برای "{searchTerm}" یافت شد
               </div>
@@ -82,7 +111,7 @@ export function CustomerSearch({ onCustomerSelect }: CustomerSearchProps) {
       </Card>
 
       {/* Search Results */}
-      {searchResults.length > 0 && (
+      {searchResults.length > 0 && !isLoading && (
         <div className="space-y-4">
           {searchResults.map((customer) => (
             <Card key={customer.id} className="hover:shadow-md transition-shadow">
@@ -95,40 +124,57 @@ export function CustomerSearch({ onCustomerSelect }: CustomerSearchProps) {
                         <User className="w-5 h-5 text-primary" />
                       </div>
                       <div>
-                        <h3 className="font-semibold text-lg text-foreground">{customer.name}</h3>
-                        {customer.customerNumber && (
-                          <p className="text-sm text-muted-foreground">شماره مشتری: {customer.customerNumber}</p>
+                        <h3 className="font-semibold text-lg text-foreground">{customer.customer_name}</h3>
+                        {customer.customer_number && (
+                          <p className="text-sm text-muted-foreground">شماره مشتری: {customer.customer_number}</p>
                         )}
                       </div>
                     </div>
 
+                    {(customer.phone_number || customer.email) && (
+                      <div className="flex gap-4 text-sm">
+                        {customer.phone_number && (
+                          <div className="flex items-center gap-1">
+                            <Phone className="w-4 h-4 text-muted-foreground" />
+                            <span className="text-foreground">{customer.phone_number}</span>
+                          </div>
+                        )}
+                        {customer.email && (
+                          <div className="flex items-center gap-1">
+                            <Mail className="w-4 h-4 text-muted-foreground" />
+                            <span className="text-foreground">{customer.email}</span>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
                     {/* Customer Details Grid */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                      {customer.productPurchased && (
+                      {customer.product_purchased && (
                         <div>
                           <span className="font-medium text-muted-foreground">محصول: </span>
-                          <span className="text-foreground">{customer.productPurchased}</span>
+                          <span className="text-foreground">{customer.product_purchased}</span>
                         </div>
                       )}
 
-                      {customer.purchaseDate && (
+                      {customer.purchase_date && (
                         <div>
                           <span className="font-medium text-muted-foreground">تاریخ خرید: </span>
-                          <span className="text-foreground">{formatDate(customer.purchaseDate)}</span>
+                          <span className="text-foreground">{formatDate(customer.purchase_date)}</span>
                         </div>
                       )}
 
-                      {customer.stylePurchased && (
+                      {customer.style_purchased && (
                         <div>
                           <span className="font-medium text-muted-foreground">سبک: </span>
-                          <span className="text-foreground">{customer.stylePurchased}</span>
+                          <span className="text-foreground">{customer.style_purchased}</span>
                         </div>
                       )}
 
                       {customer.budget && (
                         <div>
                           <span className="font-medium text-muted-foreground">بودجه: </span>
-                          <span className="text-foreground">{customer.budget}</span>
+                          <span className="text-foreground">{formatBudget(customer.budget)}</span>
                         </div>
                       )}
 
@@ -142,17 +188,17 @@ export function CustomerSearch({ onCustomerSelect }: CustomerSearchProps) {
 
                     {/* Tags */}
                     <div className="flex gap-2 flex-wrap">
-                      {customer.isGift && (
+                      {customer.is_gift && (
                         <Badge variant="secondary" className="text-xs">
                           هدیه
                         </Badge>
                       )}
-                      {customer.preferences && (
+                      {customer.customer_preferences && (
                         <Badge variant="outline" className="text-xs">
                           دارای ترجیحات ثبت شده
                         </Badge>
                       )}
-                      {customer.additionalNotes && (
+                      {customer.additional_notes && (
                         <Badge variant="outline" className="text-xs">
                           یادداشت اضافی
                         </Badge>
@@ -160,10 +206,10 @@ export function CustomerSearch({ onCustomerSelect }: CustomerSearchProps) {
                     </div>
 
                     {/* Preferences Preview */}
-                    {customer.preferences && (
+                    {customer.customer_preferences && (
                       <div className="bg-muted/30 p-3 rounded-lg">
                         <p className="text-xs font-medium text-muted-foreground mb-1">ترجیحات:</p>
-                        <p className="text-sm text-foreground line-clamp-2">{customer.preferences}</p>
+                        <p className="text-sm text-foreground line-clamp-2">{customer.customer_preferences}</p>
                       </div>
                     )}
                   </div>
@@ -183,7 +229,7 @@ export function CustomerSearch({ onCustomerSelect }: CustomerSearchProps) {
       )}
 
       {/* No Results */}
-      {searchTerm && searchResults.length === 0 && (
+      {hasSearched && searchResults.length === 0 && !isLoading && searchTerm && (
         <Card>
           <CardContent className="text-center py-12">
             <div className="w-16 h-16 bg-muted/30 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -198,14 +244,16 @@ export function CustomerSearch({ onCustomerSelect }: CustomerSearchProps) {
       )}
 
       {/* Empty State */}
-      {!searchTerm && allCustomers.length === 0 && (
+      {!searchTerm && (
         <Card>
           <CardContent className="text-center py-12">
             <div className="w-16 h-16 bg-muted/30 rounded-full flex items-center justify-center mx-auto mb-4">
               <User className="w-8 h-8 text-muted-foreground" />
             </div>
-            <h3 className="text-lg font-medium text-foreground mb-2">هنوز مشتری‌ای ثبت نشده</h3>
-            <p className="text-muted-foreground">ابتدا از بخش "ثبت مشتری جدید" اطلاعات مشتریان خود را وارد کنید.</p>
+            <h3 className="text-lg font-medium text-foreground mb-2">جستجوی مشتری</h3>
+            <p className="text-muted-foreground">
+              برای یافتن مشتری، نام، شماره مشتری یا نام محصول را در کادر بالا وارد کنید.
+            </p>
           </CardContent>
         </Card>
       )}

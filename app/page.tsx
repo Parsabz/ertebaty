@@ -7,21 +7,7 @@ import { CustomerList } from "@/components/customer-list"
 import { ContactModal } from "@/components/contact-modal"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-
-export interface Customer {
-  id: string
-  name: string
-  productPurchased: string
-  customerNumber: string
-  purchaseDate: string
-  preferences: string
-  stylePurchased: string
-  budget: string
-  additionalNotes: string
-  isGift: boolean
-  occasion: string
-  createdAt: string
-}
+import type { Customer } from "@/lib/types/customer"
 
 export default function CustomerManagement() {
   const [activeTab, setActiveTab] = useState<"form" | "search" | "list">("form")

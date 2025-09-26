@@ -10,58 +10,90 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Switch } from "@/components/ui/switch"
 import { useToast } from "@/hooks/use-toast"
-import type { Customer } from "@/app/page"
+import { createClient } from "@/lib/supabase/client"
+import type { CustomerFormData } from "@/lib/types/customer"
 
 export function CustomerForm() {
   const { toast } = useToast()
-  const [formData, setFormData] = useState({
-    name: "",
+  const [formData, setFormData] = useState<CustomerFormData>({
+    customerName: "",
     productPurchased: "",
     customerNumber: "",
     purchaseDate: "",
-    preferences: "",
+    customerPreferences: "",
     stylePurchased: "",
     budget: "",
     additionalNotes: "",
-    isGift: false,
+    isGift: "false",
     occasion: "",
+    phoneNumber: "",
+    email: "",
   })
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const [isLoading, setIsLoading] = useState(false)
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    setIsLoading(true)
 
-    const customer: Customer = {
-      id: Date.now().toString(),
-      ...formData,
-      createdAt: new Date().toISOString(),
+    try {
+      const supabase = createClient()
+
+      // Convert form data to database format
+      const customerData = {
+        customer_name: formData.customerName,
+        customer_number: formData.customerNumber,
+        product_purchased: formData.productPurchased || null,
+        purchase_date: formData.purchaseDate || null,
+        customer_preferences: formData.customerPreferences || null,
+        style_purchased: formData.stylePurchased || null,
+        budget: formData.budget ? Number.parseFloat(formData.budget) : null,
+        additional_notes: formData.additionalNotes || null,
+        is_gift: formData.isGift === "true",
+        occasion: formData.occasion || null,
+        phone_number: formData.phoneNumber || null,
+        email: formData.email || null,
+      }
+
+      const { error } = await supabase.from("customers").insert([customerData])
+
+      if (error) {
+        throw error
+      }
+
+      toast({
+        title: "موفقیت",
+        description: "اطلاعات مشتری با موفقیت در پایگاه داده ثبت شد",
+      })
+
+      // Reset form
+      setFormData({
+        customerName: "",
+        productPurchased: "",
+        customerNumber: "",
+        purchaseDate: "",
+        customerPreferences: "",
+        stylePurchased: "",
+        budget: "",
+        additionalNotes: "",
+        isGift: "false",
+        occasion: "",
+        phoneNumber: "",
+        email: "",
+      })
+    } catch (error) {
+      console.error("Error saving customer:", error)
+      toast({
+        title: "خطا",
+        description: "خطا در ثبت اطلاعات مشتری. لطفاً دوباره تلاش کنید.",
+        variant: "destructive",
+      })
+    } finally {
+      setIsLoading(false)
     }
-
-    // Save to localStorage
-    const existingCustomers = JSON.parse(localStorage.getItem("customers") || "[]")
-    const updatedCustomers = [...existingCustomers, customer]
-    localStorage.setItem("customers", JSON.stringify(updatedCustomers))
-
-    toast({
-      title: "موفقیت",
-      description: "اطلاعات مشتری با موفقیت ثبت شد",
-    })
-
-    // Reset form
-    setFormData({
-      name: "",
-      productPurchased: "",
-      customerNumber: "",
-      purchaseDate: "",
-      preferences: "",
-      stylePurchased: "",
-      budget: "",
-      additionalNotes: "",
-      isGift: false,
-      occasion: "",
-    })
   }
 
-  const handleInputChange = (field: string, value: string | boolean) => {
+  const handleInputChange = (field: keyof CustomerFormData, value: string | boolean) => {
     setFormData((prev) => ({ ...prev, [field]: value }))
   }
 
@@ -75,13 +107,13 @@ export function CustomerForm() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Customer Name */}
             <div className="space-y-2">
-              <Label htmlFor="name" className="text-sm font-medium">
+              <Label htmlFor="customerName" className="text-sm font-medium">
                 نام مشتری *
               </Label>
               <Input
-                id="name"
-                value={formData.name}
-                onChange={(e) => handleInputChange("name", e.target.value)}
+                id="customerName"
+                value={formData.customerName}
+                onChange={(e) => handleInputChange("customerName", e.target.value)}
                 placeholder="نام کامل مشتری را وارد کنید"
                 required
                 className="text-right"
@@ -91,13 +123,41 @@ export function CustomerForm() {
             {/* Customer Number */}
             <div className="space-y-2">
               <Label htmlFor="customerNumber" className="text-sm font-medium">
-                شماره مشتری
+                شماره مشتری *
               </Label>
               <Input
                 id="customerNumber"
                 value={formData.customerNumber}
                 onChange={(e) => handleInputChange("customerNumber", e.target.value)}
                 placeholder="شماره یکتای مشتری"
+                required
+                className="text-right"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="phoneNumber" className="text-sm font-medium">
+                شماره تلفن
+              </Label>
+              <Input
+                id="phoneNumber"
+                value={formData.phoneNumber}
+                onChange={(e) => handleInputChange("phoneNumber", e.target.value)}
+                placeholder="شماره تلفن مشتری"
+                className="text-right"
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="email" className="text-sm font-medium">
+                ایمیل
+              </Label>
+              <Input
+                id="email"
+                type="email"
+                value={formData.email}
+                onChange={(e) => handleInputChange("email", e.target.value)}
+                placeholder="آدرس ایمیل مشتری"
                 className="text-right"
               />
             </div>
@@ -147,10 +207,11 @@ export function CustomerForm() {
             {/* Budget */}
             <div className="space-y-2">
               <Label htmlFor="budget" className="text-sm font-medium">
-                بودجه
+                بودجه (تومان)
               </Label>
               <Input
                 id="budget"
+                type="number"
                 value={formData.budget}
                 onChange={(e) => handleInputChange("budget", e.target.value)}
                 placeholder="محدوده بودجه مشتری"
@@ -179,21 +240,21 @@ export function CustomerForm() {
               </Label>
               <Switch
                 id="isGift"
-                checked={formData.isGift}
-                onCheckedChange={(checked) => handleInputChange("isGift", checked)}
+                checked={formData.isGift === "true"}
+                onCheckedChange={(checked) => handleInputChange("isGift", checked ? "true" : "false")}
               />
             </div>
           </div>
 
           {/* Customer Preferences */}
           <div className="space-y-2">
-            <Label htmlFor="preferences" className="text-sm font-medium">
+            <Label htmlFor="customerPreferences" className="text-sm font-medium">
               ترجیحات مشتری
             </Label>
             <Textarea
-              id="preferences"
-              value={formData.preferences}
-              onChange={(e) => handleInputChange("preferences", e.target.value)}
+              id="customerPreferences"
+              value={formData.customerPreferences}
+              onChange={(e) => handleInputChange("customerPreferences", e.target.value)}
               placeholder="ترجیحات، سلیقه و علایق مشتری را شرح دهید"
               className="text-right min-h-[100px]"
             />
@@ -214,8 +275,8 @@ export function CustomerForm() {
           </div>
 
           <div className="flex justify-center pt-6">
-            <Button type="submit" size="lg" className="px-12">
-              ثبت اطلاعات مشتری
+            <Button type="submit" size="lg" className="px-12" disabled={isLoading}>
+              {isLoading ? "در حال ثبت..." : "ثبت اطلاعات مشتری"}
             </Button>
           </div>
         </form>

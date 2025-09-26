@@ -7,28 +7,46 @@ import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Users, Mail, Filter, SortAsc, SortDesc, User } from "lucide-react"
-import type { Customer } from "@/app/page"
+import { Users, Mail, Filter, SortAsc, SortDesc, User, Phone } from "lucide-react"
+import { createClient } from "@/lib/supabase/client"
+import type { Customer } from "@/lib/types/customer"
 
 interface CustomerListProps {
   onCustomerSelect: (customer: Customer) => void
 }
 
-type SortField = "name" | "purchaseDate" | "createdAt" | "customerNumber"
+type SortField = "customer_name" | "purchase_date" | "created_at" | "customer_number"
 type SortOrder = "asc" | "desc"
 
 export function CustomerList({ onCustomerSelect }: CustomerListProps) {
   const [customers, setCustomers] = useState<Customer[]>([])
   const [filteredCustomers, setFilteredCustomers] = useState<Customer[]>([])
   const [filterText, setFilterText] = useState("")
-  const [sortField, setSortField] = useState<SortField>("createdAt")
+  const [sortField, setSortField] = useState<SortField>("created_at")
   const [sortOrder, setSortOrder] = useState<SortOrder>("desc")
   const [filterType, setFilterType] = useState<"all" | "gift" | "personal">("all")
+  const [isLoading, setIsLoading] = useState(true)
 
   useEffect(() => {
-    // Load customers from localStorage
-    const savedCustomers = JSON.parse(localStorage.getItem("customers") || "[]")
-    setCustomers(savedCustomers)
+    const fetchCustomers = async () => {
+      try {
+        const supabase = createClient()
+        const { data, error } = await supabase.from("customers").select("*").order("created_at", { ascending: false })
+
+        if (error) {
+          throw error
+        }
+
+        setCustomers(data || [])
+      } catch (error) {
+        console.error("Error fetching customers:", error)
+        setCustomers([])
+      } finally {
+        setIsLoading(false)
+      }
+    }
+
+    fetchCustomers()
   }, [])
 
   useEffect(() => {
@@ -38,18 +56,20 @@ export function CustomerList({ onCustomerSelect }: CustomerListProps) {
     if (filterText) {
       filtered = filtered.filter(
         (customer) =>
-          customer.name.toLowerCase().includes(filterText.toLowerCase()) ||
-          customer.customerNumber.toLowerCase().includes(filterText.toLowerCase()) ||
-          customer.productPurchased.toLowerCase().includes(filterText.toLowerCase()) ||
-          customer.preferences.toLowerCase().includes(filterText.toLowerCase()),
+          customer.customer_name?.toLowerCase().includes(filterText.toLowerCase()) ||
+          customer.customer_number?.toLowerCase().includes(filterText.toLowerCase()) ||
+          customer.product_purchased?.toLowerCase().includes(filterText.toLowerCase()) ||
+          customer.customer_preferences?.toLowerCase().includes(filterText.toLowerCase()) ||
+          customer.phone_number?.toLowerCase().includes(filterText.toLowerCase()) ||
+          customer.email?.toLowerCase().includes(filterText.toLowerCase()),
       )
     }
 
     // Apply type filter
     if (filterType === "gift") {
-      filtered = filtered.filter((customer) => customer.isGift)
+      filtered = filtered.filter((customer) => customer.is_gift)
     } else if (filterType === "personal") {
-      filtered = filtered.filter((customer) => !customer.isGift)
+      filtered = filtered.filter((customer) => !customer.is_gift)
     }
 
     // Apply sorting
@@ -58,21 +78,21 @@ export function CustomerList({ onCustomerSelect }: CustomerListProps) {
       let bValue: string | number = ""
 
       switch (sortField) {
-        case "name":
-          aValue = a.name.toLowerCase()
-          bValue = b.name.toLowerCase()
+        case "customer_name":
+          aValue = (a.customer_name || "").toLowerCase()
+          bValue = (b.customer_name || "").toLowerCase()
           break
-        case "purchaseDate":
-          aValue = new Date(a.purchaseDate || "").getTime() || 0
-          bValue = new Date(b.purchaseDate || "").getTime() || 0
+        case "purchase_date":
+          aValue = new Date(a.purchase_date || "").getTime() || 0
+          bValue = new Date(b.purchase_date || "").getTime() || 0
           break
-        case "createdAt":
-          aValue = new Date(a.createdAt).getTime()
-          bValue = new Date(b.createdAt).getTime()
+        case "created_at":
+          aValue = new Date(a.created_at || "").getTime()
+          bValue = new Date(b.created_at || "").getTime()
           break
-        case "customerNumber":
-          aValue = a.customerNumber.toLowerCase()
-          bValue = b.customerNumber.toLowerCase()
+        case "customer_number":
+          aValue = (a.customer_number || "").toLowerCase()
+          bValue = (b.customer_number || "").toLowerCase()
           break
       }
 
@@ -86,9 +106,14 @@ export function CustomerList({ onCustomerSelect }: CustomerListProps) {
     setFilteredCustomers(filtered)
   }, [customers, filterText, sortField, sortOrder, filterType])
 
-  const formatDate = (dateString: string) => {
+  const formatDate = (dateString: string | null) => {
     if (!dateString) return "-"
     return new Date(dateString).toLocaleDateString("fa-IR")
+  }
+
+  const formatBudget = (budget: number | null) => {
+    if (!budget) return null
+    return new Intl.NumberFormat("fa-IR").format(budget) + " تومان"
   }
 
   const handleSort = (field: SortField) => {
@@ -103,6 +128,18 @@ export function CustomerList({ onCustomerSelect }: CustomerListProps) {
   const getSortIcon = (field: SortField) => {
     if (sortField !== field) return null
     return sortOrder === "asc" ? <SortAsc className="w-4 h-4" /> : <SortDesc className="w-4 h-4" />
+  }
+
+  if (isLoading) {
+    return (
+      <div className="max-w-7xl mx-auto space-y-6">
+        <Card>
+          <CardContent className="text-center py-12">
+            <div className="text-muted-foreground">در حال بارگذاری مشتریان...</div>
+          </CardContent>
+        </Card>
+      </div>
+    )
   }
 
   return (
@@ -125,7 +162,7 @@ export function CustomerList({ onCustomerSelect }: CustomerListProps) {
             {/* Search Filter */}
             <div className="flex-1">
               <Input
-                placeholder="جستجو در نام، شماره مشتری، محصول یا ترجیحات..."
+                placeholder="جستجو در نام، شماره مشتری، محصول، ترجیحات، تلفن یا ایمیل..."
                 value={filterText}
                 onChange={(e) => setFilterText(e.target.value)}
                 className="text-right"
@@ -150,10 +187,10 @@ export function CustomerList({ onCustomerSelect }: CustomerListProps) {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="createdAt">تاریخ ثبت</SelectItem>
-                <SelectItem value="name">نام مشتری</SelectItem>
-                <SelectItem value="purchaseDate">تاریخ خرید</SelectItem>
-                <SelectItem value="customerNumber">شماره مشتری</SelectItem>
+                <SelectItem value="created_at">تاریخ ثبت</SelectItem>
+                <SelectItem value="customer_name">نام مشتری</SelectItem>
+                <SelectItem value="purchase_date">تاریخ خرید</SelectItem>
+                <SelectItem value="customer_number">شماره مشتری</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -180,30 +217,31 @@ export function CustomerList({ onCustomerSelect }: CustomerListProps) {
                   <TableRow>
                     <TableHead
                       className="text-right cursor-pointer hover:bg-muted/50"
-                      onClick={() => handleSort("name")}
+                      onClick={() => handleSort("customer_name")}
                     >
                       <div className="flex items-center justify-end gap-2">
                         نام مشتری
-                        {getSortIcon("name")}
+                        {getSortIcon("customer_name")}
                       </div>
                     </TableHead>
                     <TableHead
                       className="text-right cursor-pointer hover:bg-muted/50"
-                      onClick={() => handleSort("customerNumber")}
+                      onClick={() => handleSort("customer_number")}
                     >
                       <div className="flex items-center justify-end gap-2">
                         شماره مشتری
-                        {getSortIcon("customerNumber")}
+                        {getSortIcon("customer_number")}
                       </div>
                     </TableHead>
+                    <TableHead className="text-right">اطلاعات تماس</TableHead>
                     <TableHead className="text-right">محصول</TableHead>
                     <TableHead
                       className="text-right cursor-pointer hover:bg-muted/50"
-                      onClick={() => handleSort("purchaseDate")}
+                      onClick={() => handleSort("purchase_date")}
                     >
                       <div className="flex items-center justify-end gap-2">
                         تاریخ خرید
-                        {getSortIcon("purchaseDate")}
+                        {getSortIcon("purchase_date")}
                       </div>
                     </TableHead>
                     <TableHead className="text-right">وضعیت</TableHead>
@@ -216,10 +254,10 @@ export function CustomerList({ onCustomerSelect }: CustomerListProps) {
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-3">
                           <div>
-                            <div className="font-medium">{customer.name}</div>
-                            {customer.preferences && (
+                            <div className="font-medium">{customer.customer_name}</div>
+                            {customer.customer_preferences && (
                               <div className="text-xs text-muted-foreground line-clamp-1">
-                                {customer.preferences.substring(0, 50)}...
+                                {customer.customer_preferences.substring(0, 50)}...
                               </div>
                             )}
                           </div>
@@ -228,19 +266,41 @@ export function CustomerList({ onCustomerSelect }: CustomerListProps) {
                           </div>
                         </div>
                       </TableCell>
-                      <TableCell className="text-right">{customer.customerNumber || "-"}</TableCell>
+                      <TableCell className="text-right">{customer.customer_number || "-"}</TableCell>
                       <TableCell className="text-right">
-                        <div>
-                          <div className="font-medium">{customer.productPurchased || "-"}</div>
-                          {customer.stylePurchased && (
-                            <div className="text-xs text-muted-foreground">{customer.stylePurchased}</div>
+                        <div className="space-y-1">
+                          {customer.phone_number && (
+                            <div className="flex items-center justify-end gap-1 text-xs">
+                              <span>{customer.phone_number}</span>
+                              <Phone className="w-3 h-3 text-muted-foreground" />
+                            </div>
+                          )}
+                          {customer.email && (
+                            <div className="flex items-center justify-end gap-1 text-xs">
+                              <span>{customer.email}</span>
+                              <Mail className="w-3 h-3 text-muted-foreground" />
+                            </div>
+                          )}
+                          {!customer.phone_number && !customer.email && (
+                            <span className="text-muted-foreground">-</span>
                           )}
                         </div>
                       </TableCell>
-                      <TableCell className="text-right">{formatDate(customer.purchaseDate)}</TableCell>
+                      <TableCell className="text-right">
+                        <div>
+                          <div className="font-medium">{customer.product_purchased || "-"}</div>
+                          {customer.style_purchased && (
+                            <div className="text-xs text-muted-foreground">{customer.style_purchased}</div>
+                          )}
+                          {customer.budget && (
+                            <div className="text-xs text-muted-foreground">{formatBudget(customer.budget)}</div>
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-right">{formatDate(customer.purchase_date)}</TableCell>
                       <TableCell className="text-right">
                         <div className="flex gap-1 justify-end">
-                          {customer.isGift && (
+                          {customer.is_gift && (
                             <Badge variant="secondary" className="text-xs">
                               هدیه
                             </Badge>
