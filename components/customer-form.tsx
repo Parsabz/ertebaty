@@ -37,9 +37,10 @@ export function CustomerForm() {
     setIsLoading(true)
 
     try {
+      console.log("[v0] Starting customer submission...")
       const supabase = createClient()
+      console.log("[v0] Supabase client created successfully")
 
-      // Convert form data to database format
       const customerData = {
         customer_name: formData.customerName,
         customer_number: formData.customerNumber,
@@ -55,18 +56,21 @@ export function CustomerForm() {
         email: formData.email || null,
       }
 
-      const { error } = await supabase.from("customers").insert([customerData])
+      console.log("[v0] Inserting customer data:", customerData)
+      const { data, error } = await supabase.from("customers").insert([customerData]).select()
 
       if (error) {
+        console.error("[v0] Supabase error:", error)
         throw error
       }
+
+      console.log("[v0] Customer saved successfully:", data)
 
       toast({
         title: "موفقیت",
         description: "اطلاعات مشتری با موفقیت در پایگاه داده ثبت شد",
       })
 
-      // Reset form
       setFormData({
         customerName: "",
         productPurchased: "",
@@ -82,10 +86,10 @@ export function CustomerForm() {
         email: "",
       })
     } catch (error) {
-      console.error("Error saving customer:", error)
+      console.error("[v0] Error saving customer:", error)
       toast({
         title: "خطا",
-        description: "خطا در ثبت اطلاعات مشتری. لطفاً دوباره تلاش کنید.",
+        description: error instanceof Error ? error.message : "خطا در ثبت اطلاعات مشتری. لطفاً دوباره تلاش کنید.",
         variant: "destructive",
       })
     } finally {
