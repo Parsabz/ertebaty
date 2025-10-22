@@ -5,6 +5,59 @@
 
 A comprehensive customer information management system with Persian UI and Apple-inspired design.
 
+[![Deploy to Netlify](https://www.netlify.com/img/deploy/button.svg)](https://app.netlify.com/start/deploy?repository=https://github.com/YOUR_USERNAME/YOUR_REPO_NAME)
+
+## 🚀 Quick Start
+
+### Prerequisites
+- Node.js 18+ 
+- npm or yarn
+- Supabase account
+
+### Installation
+
+1. **Clone the repository:**
+   ```bash
+   git clone https://github.com/YOUR_USERNAME/YOUR_REPO_NAME.git
+   cd YOUR_REPO_NAME
+   ```
+
+2. **Install dependencies:**
+   ```bash
+   npm install
+   ```
+
+3. **Set up environment variables:**
+   ```bash
+   cp .env.example .env.local
+   ```
+   Then edit `.env.local` with your Supabase credentials.
+
+4. **Set up the database:**
+   - Go to your Supabase SQL Editor
+   - Run the SQL from `scripts/complete-database-setup.sql`
+
+5. **Start the development server:**
+   ```bash
+   npm run dev
+   ```
+
+6. **Open your browser:**
+   Visit http://localhost:3000
+
+## 🌐 Live Demo
+
+[View Live Demo](https://your-app-name.netlify.app) (Replace with your actual Netlify URL)
+
+## 🛠️ Tech Stack
+
+- **Frontend:** Next.js 14+ with TypeScript
+- **Styling:** Tailwind CSS v4
+- **UI Components:** shadcn/ui + Radix UI
+- **Database:** Supabase (PostgreSQL)
+- **Deployment:** Netlify
+- **Language Support:** Persian (RTL) + English
+
 ## 📋 فهرست مطالب / Table of Contents
 
 - [نمای کلی / Overview](#نمای-کلی--overview)

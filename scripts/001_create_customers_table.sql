@@ -50,6 +50,7 @@ CREATE TRIGGER update_customers_updated_at
     EXECUTE FUNCTION update_updated_at_column();
 
 -- Insert some sample data for testing (optional)
+-- Note: This data will be skipped if customers with the same numbers already exist
 INSERT INTO public.customers (
   customer_name, 
   customer_number, 
@@ -67,12 +68,12 @@ INSERT INTO public.customers (
 (
   'علی احمدی', 
   'C001', 
-  'کفش ورزشی', 
+  'کفش ورزشی نایک', 
   '2024-01-15', 
-  'کیفیت بالا، رنگ تیره', 
+  'کیفیت بالا، رنگ تیره، سایز 42', 
   'کلاسیک', 
   1500000, 
-  'مشتری وفادار، علاقه به برندهای معتبر', 
+  'مشتری وفادار، علاقه به برندهای معتبر. خرید قبلی: کفش رسمی', 
   false, 
   'استفاده روزانه',
   '09123456789',
@@ -81,14 +82,28 @@ INSERT INTO public.customers (
 (
   'فاطمه رضایی', 
   'C002', 
-  'کیف دستی', 
+  'کیف دستی چرمی', 
   '2024-01-20', 
-  'طراحی مدرن، رنگ روشن', 
+  'طراحی مدرن، رنگ قهوه‌ای، جیب‌های متعدد', 
   'مدرن', 
   800000, 
-  'اهل خرید آنلاین', 
+  'اهل خرید آنلاین، دقت زیاد در انتخاب', 
   true, 
   'هدیه تولد',
   '09987654321',
   'fatemeh.rezaei@email.com'
+),
+(
+  'محمد حسینی', 
+  'C003', 
+  'ساعت مچی رولکس', 
+  '2024-02-01', 
+  'برند معتبر، ضد آب، نگین‌های اصل', 
+  'لوکس', 
+  25000000, 
+  'مشتری VIP، خریدار منظم محصولات لوکس', 
+  false, 
+  'مناسبت ویژه',
+  '09111222333',
+  'mohammad.hosseini@email.com'
 ) ON CONFLICT (customer_number) DO NOTHING;
